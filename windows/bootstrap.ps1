@@ -80,17 +80,27 @@ function Run-WslSetup {
     Say ">> 설치 중 [sudo] 비밀번호를 물어보면, 방금 만든 '우분투 비밀번호'를 입력하세요. <<"
     Say ""
     # 이 콘솔 안에서 실행 → sudo 비밀번호 입력 프롬프트가 보입니다.
-    wsl -d $Distro -- bash "$wslScriptDir/setup-wsl-lecture.sh"
-    return ($LASTEXITCODE -eq 0)
+    # ⚠️ `| Out-Host` 필수: 없으면 설치 진행 글이 함수의 «반환값»으로 삼켜져 화면에 안 보이고,
+    #    반환값이 배열이 돼 실패해도 «설치 완료!»가 뜬다(11-28 실측).
+    wsl -d $Distro -- bash "$wslScriptDir/setup-wsl-lecture.sh" | Out-Host
+    $rc = $LASTEXITCODE
+    return ($rc -eq 0)
+}
+
+# Run-WslSetup 의 «마지막 값»(true/false)만 쓴다 — 중간 출력이 섞여도 안전
+function Invoke-WslSetupOk { $r = @(Run-WslSetup); return ($r.Count -gt 0 -and $r[-1] -eq $true) }
+function Show-SetupResult($ok, $after) {
+    if ($ok) { Head "설치 완료!"; Say $after }
+    else {
+        Head "설치가 끝나지 않았습니다"
+        Say "위 화면의 ❌ 줄을 확인하고 해결한 뒤, 설치.bat 를 다시 실행해 주세요(이어서 진행됩니다)."
+    }
 }
 
 # ── Phase 2 (재부팅 후 자동) ────────────────────────────────
 if ($Phase -eq 2) {
     Head "Phase 2 — 재부팅 후 자동 이어서 설치"
-    if (Run-WslSetup) {
-        Head "설치 완료!"
-        Say "WSL(우분투) 터미널을 열고:  claude   → 브라우저 안내로 로그인하세요."
-    }
+    Show-SetupResult (Invoke-WslSetupOk) "WSL(우분투) 터미널을 열고:  claude   → 브라우저 안내로 로그인하세요."
     Read-Host "`n계속하려면 Enter를 누르세요"
     exit 0
 }
@@ -108,7 +118,7 @@ $hasDistro = ($distros -contains $Distro)
 
 if ($hasDistro -and (Test-WslReady)) {
     Say "WSL + $Distro 이미 준비됨 → 재부팅 없이 바로 셋업합니다."
-    if (Run-WslSetup) { Head "설치 완료!"; Say "WSL 터미널에서:  claude" }
+    Show-SetupResult (Invoke-WslSetupOk) "WSL 터미널에서:  claude"
     Read-Host "`n계속하려면 Enter"
     exit 0
 }
@@ -130,7 +140,7 @@ if ($installExit -ne 0) {
     Say "wsl --install 종료코드 $installExit — 기존 배포 확인 후 진행을 시도합니다."
     if (((Get-WslDistros) -contains $Distro) -and (Test-WslReady)) {
         Say "기존 $Distro 사용 가능 → 재부팅 없이 바로 셋업합니다."
-        if (Run-WslSetup) { Head "설치 완료!"; Say "WSL 터미널에서:  claude" }
+        Show-SetupResult (Invoke-WslSetupOk) "WSL 터미널에서:  claude"
         Read-Host "`n계속하려면 Enter"
         exit 0
     }
