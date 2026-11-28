@@ -66,8 +66,15 @@ function Run-WslSetup {
     }
     # 윈도우 경로 → WSL 경로 변환 후, /mnt 에서 바로 실행 (복사 불필요)
     $winWslDir = (Resolve-Path (Join-Path $ScriptDir "..\wsl")).Path   # '..' 해소된 절대경로
-    $wslScriptDir = (wsl -d $Distro -- wslpath -a "$winWslDir") 2>$null
-    $wslScriptDir = ($wslScriptDir | Select-Object -First 1).Trim()
+    # ⚠️ wsl.exe 인자로 역슬래시 경로를 넘기면 \ 가 사라진다(wslpath 끝 코드 1) → 슬래시로 바꿔서 넘김
+    $winWslDirFwd = ($winWslDir -replace '\\','/')
+    $wslScriptDir = (wsl -d $Distro -- wslpath -a "$winWslDirFwd") 2>$null
+    $wslScriptDir = ($wslScriptDir | Select-Object -First 1)
+    if ([string]::IsNullOrWhiteSpace($wslScriptDir)) {
+        Say "WSL 안에서 설치 폴더 경로를 찾지 못했습니다: $winWslDir"
+        return $false
+    }
+    $wslScriptDir = $wslScriptDir.Trim()
     Say "WSL 셋업 스크립트: $wslScriptDir/setup-wsl-lecture.sh"
     Say ""
     Say ">> 설치 중 [sudo] 비밀번호를 물어보면, 방금 만든 '우분투 비밀번호'를 입력하세요. <<"

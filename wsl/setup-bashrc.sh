@@ -9,9 +9,12 @@
 PROJECT_DIR=""
 AUTO_PUSH=false
 
+FORCE=false
+
 for arg in "$@"; do
     case "$arg" in
         --with-auto-push) AUTO_PUSH=true ;;
+        --force) FORCE=true ;;
         -*) echo "알 수 없는 옵션: $arg"; exit 1 ;;
         *) PROJECT_DIR="$arg" ;;
     esac
@@ -24,6 +27,7 @@ if [ -z "$PROJECT_DIR" ]; then
     echo " 사용법:"
     echo "   bash setup-bashrc.sh ~/my-project"
     echo "   bash setup-bashrc.sh ~/my-project --with-auto-push"
+    echo "   bash setup-bashrc.sh ~/my-project --force        (이미 설치돼 있어도 덮어쓰기)"
     echo ""
     echo " --with-auto-push: Claude Code 종료 시 자동으로"
     echo "   git add → commit → pull --rebase → push 실행"
@@ -44,10 +48,9 @@ echo ""
 
 # 이미 설치된 경우 확인
 if grep -q "$MARKER" "$BASHRC" 2>/dev/null; then
-    echo "이미 설치되어 있습니다. 덮어쓸까요? (y/N)"
-    read -r answer
-    if [ "$answer" != "y" ] && [ "$answer" != "Y" ]; then
-        echo "취소되었습니다."
+    # 다시 실행해도 «묻지 않고» 건너뜀(입력 대기로 멈추지 않게). 덮어쓰려면 --force.
+    if [ "$FORCE" != true ]; then
+        echo "이미 설치되어 있어 건너뜁니다. (덮어쓰려면: bash setup-bashrc.sh <경로> --force)"
         exit 0
     fi
     # 기존 블록 제거

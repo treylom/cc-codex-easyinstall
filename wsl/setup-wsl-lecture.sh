@@ -17,6 +17,23 @@
 
 set -euo pipefail
 
+# 이 스크립트가 도는 동안만: 윈도우 쪽 PATH(/mnt/...)를 뺀다.
+#  - nvm 이 «윈도우 npm 전역 모듈» 경고를 길게 찍는 것과
+#  - 윈도우 codex/node shim 을 리눅스 것으로 오인하는 것을 막는다.
+#  (사용자 셸·~/.bashrc 의 PATH 는 건드리지 않음)
+_CLEAN_PATH=""
+IFS=':' read -r -a _P <<< "$PATH"
+for _d in "${_P[@]}"; do
+    case "$_d" in /mnt/*) continue ;; esac
+    _CLEAN_PATH="${_CLEAN_PATH:+$_CLEAN_PATH:}$_d"
+done
+[ -n "$_CLEAN_PATH" ] && export PATH="$_CLEAN_PATH"
+unset _P _d _CLEAN_PATH
+
+# 끝 검사용 실패 기록장 — 하나라도 쌓이면 끝에 «설치 미완료»로 끝낸다(끝 코드 1)
+FAILS=()
+add_fail() { FAILS+=("$1"); }
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # 번들 위치: 인자 > 스크립트 옆 ../bundle > 스크립트 옆 .claude
 BUNDLE_DIR="${1:-}"
@@ -44,6 +61,11 @@ else
     sudo apt install -y tmux git curl
 fi
 echo "  → tmux $(tmux -V 2>/dev/null || echo '미설치')"
+# Node 26(nvm --lts)은 libatomic.so.1 이 있어야 뜬다 — Ubuntu 24.04 WSL 기본 이미지엔 없음(실측 11-28).
+if ! dpkg -s libatomic1 >/dev/null 2>&1; then
+    echo "  → libatomic1 설치(Node 가 뜨려면 필요)..."
+    sudo apt install -y libatomic1 || add_fail "libatomic1 설치 실패 — 'sudo apt install -y libatomic1' 후 재실행"
+fi
 
 # ── 3. Claude Code (네이티브, Node 불필요) ──────────────────
 echo "[3/7] Claude Code (네이티브) 설치..."
@@ -82,6 +104,11 @@ ensure_node() {
 if ! ensure_node; then
     echo "  ❌ Node 설치 실패 — Codex 설치 불가. 새 터미널서 'nvm install --lts' 후 재실행." >&2; exit 1
 fi
+# «깔렸다»와 «뜬다»는 다르다 — 실제로 실행해 본다
+if ! ( set +u; export NVM_DIR="$HOME/.nvm"; [ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"; node --version >/dev/null 2>&1 ); then
+    echo "  ❌ Node 가 설치됐지만 실행되지 않습니다. 'sudo apt install -y libatomic1' 후 재실행하세요." >&2
+    add_fail "Node 실행 안 됨 (libatomic1 필요할 수 있음)"
+fi
 
 # ── 5. Codex CLI (@openai/codex) ────────────────────────────
 echo "[5/7] Codex CLI 설치..."
@@ -97,11 +124,16 @@ else
         echo "  → 윈도우 codex shim 감지($CODEX_PATH) — 무시하고 리눅스 네이티브 설치 진행."
     # npm 이 nvm 셸에서 잡히도록 한 번 더 로드
     ( set +u; export NVM_DIR="$HOME/.nvm"; [ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"; npm install -g @openai/codex ) \
-        || { echo "  ⚠️ Codex 설치 실패 — 1.2.4/1.2.5에서 'npm install -g @openai/codex'로 재시도 안내." >&2; }
+        || { echo "  ⚠️ Codex 설치 실패 — 'npm install -g @openai/codex' 를 새 터미널에서 다시 실행해 보세요." >&2; }
     # 설치 후 재확인 (nvm 셸 기준 — 윈도우 shim 아닌 리눅스 codex 확인)
-    ( set +u; export NVM_DIR="$HOME/.nvm"; [ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"
-      NP="$(command -v codex 2>/dev/null || true)"
-      [ -n "$NP" ] && [ "${NP#/mnt/}" = "$NP" ] && echo "  → Codex 설치 완료 ($(codex --version 2>/dev/null))" ) || true
+    if ( set +u; export NVM_DIR="$HOME/.nvm"; [ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"
+         NP="$(command -v codex 2>/dev/null || true)"
+         [ -n "$NP" ] && [ "${NP#/mnt/}" = "$NP" ] && codex --version >/dev/null 2>&1 \
+           && echo "  → Codex 설치 완료 ($(codex --version 2>/dev/null))" ); then
+        :
+    else
+        add_fail "Codex 설치 안 됨 — 새 터미널에서 'npm install -g @openai/codex' 후 'codex --version' 으로 확인"
+    fi
 fi
 
 # ── 6. Oh My Tmux (테마 + 마우스) ───────────────────────────
@@ -150,6 +182,21 @@ SETTINGS_LOCAL="$HOME/.claude/settings.local.json"
 if [ -f "$SCRIPT_DIR/setup-bashrc.sh" ]; then
     bash "$SCRIPT_DIR/setup-bashrc.sh" "$HOME" 2>/dev/null || echo "  → ai 런처 설정 건너뜀(선택)."
 fi
+
+# ── 끝 검사: 말이 아니라 실제로 뜨는지 확인 ──────────────────
+export PATH="$HOME/.local/bin:$PATH"
+command -v claude >/dev/null 2>&1 && claude --version >/dev/null 2>&1 \
+    || add_fail "claude 가 실행되지 않음 — 새 터미널에서 'claude --version' 확인"
+command -v tmux >/dev/null 2>&1 || add_fail "tmux 없음"
+if [ "${#FAILS[@]}" -ne 0 ]; then
+    echo ""
+    echo "========================================="
+    echo " ❌ 설치가 끝나지 않았습니다 — 아래를 해결한 뒤 같은 명령을 다시 실행하세요(이어서 진행됩니다)."
+    for f in "${FAILS[@]}"; do echo "   - $f"; done
+    echo "========================================="
+    exit 1
+fi
+echo "  → 끝 검사 통과: claude $(claude --version 2>/dev/null | head -1) · $(tmux -V) · $( ( set +u; export NVM_DIR="$HOME/.nvm"; . "$NVM_DIR/nvm.sh" >/dev/null 2>&1; echo "node $(node --version) · $(codex --version 2>/dev/null | head -1)" ) )"
 
 echo ""
 echo "========================================="
