@@ -11,7 +11,8 @@
 param(
     [int]$Phase = 1,
     [string]$Distro = "Ubuntu",
-    [string]$KitHome = "C:\tofukyung-lecture"
+    [string]$KitHome = "C:\tofukyung-lecture",
+    [switch]$Relocated   # 0번(옮겨 이어 가기)이 새 자리에서 부른 창 — 잠금은 부른 창이 쥐고 있다
 )
 
 # 콘솔 한글(UTF-8) 출력 — PowerShell 5.1 한국어 Windows mojibake 방지
@@ -27,6 +28,49 @@ $TaskName  = "Tofukyung-Lecture-Install-Resume"
 
 function Say($msg)  { Write-Host "  $msg" }
 function Head($msg) { Write-Host ""; Write-Host "=== $msg ===" }
+
+# ── 두 번 실행 막기(12-02 3회차: 옮기기 화면이 길어 설치.bat 이 한 번 더 눌림) ──
+# 이름 붙은 잠금 = 이 창이 끝나면 윈도우가 저절로 풀어 준다(오류로 끝나도 다음 실행이 안 막힘).
+# 0번 옮겨 이어 가기는 새 PowerShell 을 띄워 끝날 때까지 기다린다 → 잠금은 처음 창이 쥐고, 이어 받은 창(-Relocated)은 다시 잡지 않는다.
+$LockFile = Join-Path $KitHome ".installing"
+$script:HoldLock = $false
+function Enter-InstallLock {
+    $busy = $false
+    try {
+        $script:InstallMutex = New-Object System.Threading.Mutex($false, "Local\TofukyungLectureInstall")
+        try { $script:HoldLock = $script:InstallMutex.WaitOne(0) }
+        catch {
+            # 앞 창이 풀지 않고 꺼졌으면(창 닫기 등) 잠금은 «버려진» 상태로 넘어온다 → 이 창이 쥔 것으로 본다
+            $x = $_.Exception; while ($x -and -not ($x -is [System.Threading.AbandonedMutexException])) { $x = $x.InnerException }
+            $script:HoldLock = [bool]$x
+        }
+        $busy = -not $script:HoldLock
+    } catch {
+        # 다른 관리자 창이 쥔 잠금은 권한이 달라 안 열릴 수 있다 → 진행 중으로 본다 · 그 밖의 오류는 막지 않고 진행
+        $x = $_.Exception; while ($x -and -not ($x -is [System.UnauthorizedAccessException])) { $x = $x.InnerException }
+        $busy = [bool]$x
+    }
+    if ($busy) {
+        Head "이미 다른 창에서 설치가 진행 중입니다"
+        Say "먼저 연 설치 창(파란 창)을 보세요. 이 창은 아무것도 바꾸지 않고 닫습니다."
+        Read-Host "`n창을 닫으려면 Enter"
+        exit 0
+    }
+    if ($script:HoldLock) {
+        # 설치.bat 이 관리자 확인 창을 띄우기 전에 보는 표시(windows\precheck.ps1) = 이 창 번호와 시작 시각
+        try {
+            New-Item -ItemType Directory -Force -Path $KitHome | Out-Null
+            $born = (Get-CimInstance Win32_Process -Filter "ProcessId=$PID").CreationDate.ToString('yyyyMMddHHmmss')
+            Set-Content -Path $LockFile -Value "$PID|$born" -Encoding ASCII
+        } catch {}
+    }
+}
+function Exit-Install([int]$code) {
+    if ($script:HoldLock) {
+        try { if ((Get-Content $LockFile -TotalCount 1 -ErrorAction Stop) -like "$PID|*") { Remove-Item $LockFile -Force -ErrorAction Stop } } catch {}
+    }
+    exit $code
+}
 
 function Test-WslReady {
     # 우분투에 일반 사용자가 만들어졌는지(첫 실행 완료) 확인
@@ -108,6 +152,8 @@ function Show-SetupResult($ok, $after) {
     }
 }
 
+if (-not $Relocated) { Enter-InstallLock }
+
 # ── Phase 2 (재부팅 후 자동) ────────────────────────────────
 if ($Phase -eq 2) {
     Head "Phase 2 — 재부팅 후 자동 이어서 설치"
@@ -115,7 +161,7 @@ if ($Phase -eq 2) {
     Show-SetupResult (Invoke-WslSetupOk) $NextStep
     Say "Enter 를 누르면 이 창이 닫힙니다."
     Read-Host "`n계속하려면 Enter를 누르세요"
-    exit 0
+    Exit-Install 0
 }
 
 # ── Phase 1 ─────────────────────────────────────────────────
@@ -131,10 +177,10 @@ if ($KitRoot.TrimEnd('\') -ne $KitHome.TrimEnd('\')) {
     if ($LASTEXITCODE -ge 8) {
         Say "설치 파일을 $KitHome 로 옮기지 못했습니다(robocopy 종료코드 $LASTEXITCODE)."
         Read-Host "`n창을 닫으려면 Enter"
-        exit 1
+        Exit-Install 1
     }
-    & powershell -NoProfile -ExecutionPolicy Bypass -File "$KitHome\windows\bootstrap.ps1" -Phase 1 -Distro $Distro -KitHome $KitHome
-    exit $LASTEXITCODE
+    & powershell -NoProfile -ExecutionPolicy Bypass -File "$KitHome\windows\bootstrap.ps1" -Phase 1 -Distro $Distro -KitHome $KitHome -Relocated
+    Exit-Install $LASTEXITCODE
 }
 
 Head "Tofukyung 강의용 — 설치 시작 (Phase 1)"
@@ -152,7 +198,7 @@ if ($hasDistro -and (Test-WslReady)) {
     Show-SetupResult (Invoke-WslSetupOk) $NextStep
     Say "Enter 를 누르면 이 창이 닫힙니다."
     Read-Host "`n계속하려면 Enter"
-    exit 0
+    Exit-Install 0
 }
 
 # 2) Windows Terminal (선택, winget 있으면)
@@ -187,7 +233,7 @@ if ($installExit -ne 0) {
         Show-SetupResult (Invoke-WslSetupOk) $NextStep
         Say "Enter 를 누르면 이 창이 닫힙니다."
         Read-Host "`n계속하려면 Enter"
-        exit 0
+        Exit-Install 0
     }
 }
 Head "재부팅이 필요합니다"
@@ -198,3 +244,4 @@ Say "  N = 나중에 직접 재부팅(재부팅 뒤 저절로 이어짐) · 안 
 $ans = Read-Host "지금 재부팅할까요? (Y/N)"
 if ($ans -match '^[Yy]') { Restart-Computer -Force }
 else { Say "나중에 재부팅하세요. 재부팅 후 자동으로 이어집니다(또는 설치.bat 다시 실행)." }
+Exit-Install 0
