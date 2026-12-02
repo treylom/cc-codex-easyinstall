@@ -50,7 +50,9 @@ echo ""
 
 # ── 1. 시스템 패키지 업데이트 ───────────────────────────────
 echo "[1/7] 시스템 패키지 업데이트..."
-echo "  ※ '[sudo] password for ...:' 가 나오면 우분투 비밀번호를 치고 Enter — 칠 때 화면에 아무것도 안 나오는 게 정상입니다."
+echo "  ※ 비밀번호를 물으면('[sudo: authenticate] Password:' 또는 '[sudo] password for 이름:') 우분투 비밀번호를 치고 Enter."
+echo "    칠 때 별표(*)가 보일 수도, 아무것도 안 보일 수도 있습니다 — 둘 다 정상입니다."
+echo "  (패키지를 받고 바꾸느라 몇 분 걸릴 수 있습니다. 글자가 많이 지나가도 정상입니다)"
 sudo apt update
 sudo apt upgrade -y
 
@@ -156,6 +158,7 @@ echo "  → Oh My Tmux 점검 완료."
 echo "[7/7] 강의 스킬 + 샘플 vault + 편의 설정..."
 mkdir -p "$HOME/.claude/skills"
 # (a) lesson-cc-codex = 공개레포 install-time clone (최신 유지, 유지보수 중)
+echo "  (a) 강의 스킬 lesson-cc-codex 받는 중..."
 LESSON_DIR="$HOME/.claude/skills/lesson-cc-codex"
 if [ -d "$LESSON_DIR/.git" ]; then
     echo "  → lesson-cc-codex 이미 있음 → 업데이트(pull)"
@@ -168,6 +171,8 @@ else
         || echo "  ⚠ lesson-cc-codex clone 실패 — 수동: git clone https://github.com/treylom/lesson-cc-codex.git ~/.claude/skills/lesson-cc-codex"
 fi
 # (b) 샘플 vault → ~/lecture-sample-vault (실습용 — 강사 vault ❌, 샘플에서 실습)
+# 윈도우 폴더(/mnt/c)에서 우분투로 파일 수백 개를 복사 → 화면에 아무것도 안 나온 채 몇 분 걸림(12-02 3회차 실측)
+echo "  (b) 실습 폴더 복사 중 — 파일이 많아 몇 분 걸릴 수 있습니다. 화면이 멈춘 것처럼 보여도 창을 닫지 말고 기다리세요..."
 SAMPLE_DEST="$HOME/lecture-sample-vault"
 if [ -d "$SAMPLE_DEST" ]; then
     echo "  → 샘플 vault 이미 있음(보존). 건너뜀."
@@ -177,14 +182,17 @@ else
     echo "  → 샘플 vault 번들 못 찾음(건너뜀)."
 fi
 # (c) settings.local.json (강의 = MCP 자동 허용, agent-teams 미사용)
+echo "  (c) 편의 설정..."
 SETTINGS_LOCAL="$HOME/.claude/settings.local.json"
 [ -f "$SETTINGS_LOCAL" ] || printf '{\n  "enableAllProjectMcpServers": true\n}\n' > "$SETTINGS_LOCAL"
 # ai 런처 (있으면)
 if [ -f "$SCRIPT_DIR/setup-bashrc.sh" ]; then
-    bash "$SCRIPT_DIR/setup-bashrc.sh" "$HOME" 2>/dev/null || echo "  → ai 런처 설정 건너뜀(선택)."
+    if bash "$SCRIPT_DIR/setup-bashrc.sh" "$HOME" >/dev/null 2>&1; then echo "  → ai 명령(tmux + Claude Code 한 번에) 설정 완료"
+    else echo "  → ai 런처 설정 건너뜀(선택)."; fi
 fi
 
 # ── 끝 검사: 말이 아니라 실제로 뜨는지 확인 ──────────────────
+echo "  마지막 점검 중..."
 export PATH="$HOME/.local/bin:$PATH"
 command -v claude >/dev/null 2>&1 && claude --version >/dev/null 2>&1 \
     || add_fail "claude 가 실행되지 않음 — 새 터미널에서 'claude --version' 확인"
@@ -201,13 +209,15 @@ echo "  → 끝 검사 통과: claude $(claude --version 2>/dev/null | head -1) 
 
 echo ""
 echo "========================================="
-echo " ✅ 설치 완료!"
+echo " ✅ 설치가 모두 끝났습니다"
+echo "========================================="
 echo ""
-echo " 다음 단계:"
-echo "   1. 새 터미널 열기 (또는 'source ~/.bashrc')"
-echo "   2. claude        → 브라우저 안내로 로그인 (Pro Max 5x)"
-echo "   3. codex         → (1.2.4/1.2.5에서) Codex 로그인"
+echo " 다음 할 일:"
+echo "   1. 시작 메뉴에서 'Ubuntu' 를 새로 엽니다."
+echo "   2. claude 를 치고 Enter → 처음 질문에 답한 뒤, 브라우저가 열리면 Claude 구독 계정으로 로그인합니다."
+echo "      브라우저에 나온 코드는 복사해서 우분투 창에 마우스 오른쪽 클릭으로 붙여 넣고 Enter."
+echo "   3. Codex 로그인은 강의에서 함께 합니다(codex 를 치면 시작)."
 echo ""
-echo " 강의 도구: 스킬 lesson-cc-codex (claude=/lesson-cc-codex · codex=\$lesson-cc-codex)"
-echo " 실습 폴더: ~/lecture-sample-vault (샘플 vault에서 실습)"
+echo " 강의 도구: 스킬 lesson-cc-codex (Claude Code 에서 /lesson-cc-codex · Codex 에서 \$lesson-cc-codex)"
+echo " 실습 폴더: ~/lecture-sample-vault"
 echo "========================================="
