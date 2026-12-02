@@ -70,6 +70,9 @@ function Run-WslSetup {
         Say "우분투 사용자 설정이 확인되지 않습니다. 우분투 창에서 설정을 끝낸 뒤 설치.bat 를 다시 실행해 주세요."
         return $false
     }
+    # 설치가 지금 이 창에서 돈다 → 재부팅 뒤 이어 하기 등록은 더 필요 없다.
+    # 남겨 두면 다음 로그인 때 같은 설치가 한 번 더 뜬다(12-02 3회차: 재부팅 N → 설치.bat 다시 → 끝까지 갔는데 등록이 남음 · 18:35 실측).
+    Remove-ItemProperty -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce" -Name $TaskName -ErrorAction SilentlyContinue
     # 윈도우 경로 → WSL 경로 변환 후, /mnt 에서 바로 실행 (복사 불필요)
     $winWslDir = (Resolve-Path (Join-Path $ScriptDir "..\wsl")).Path   # '..' 해소된 절대경로
     # ⚠️ wsl.exe 인자로 역슬래시 경로를 넘기면 \ 가 사라진다(wslpath 끝 코드 1) → 슬래시로 바꿔서 넘김
