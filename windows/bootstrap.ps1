@@ -10,7 +10,8 @@
 
 param(
     [int]$Phase = 1,
-    [string]$Distro = "Ubuntu"
+    [string]$Distro = "Ubuntu",
+    [string]$KitHome = "C:\tofukyung-lecture"
 )
 
 # 콘솔 한글(UTF-8) 출력 — PowerShell 5.1 한국어 Windows mojibake 방지
@@ -108,6 +109,22 @@ if ($Phase -eq 2) {
 }
 
 # ── Phase 1 ─────────────────────────────────────────────────
+# 0) 설치 파일을 늘 같은 자리($KitHome)로 옮겨 거기서 이어 간다.
+#    ZIP 을 두 번 받아 생긴 «(1)» 폴더·사용자 이름과 상관없이 같은 자리 · 재부팅 뒤 이어 하기도 그 자리를 가리킨다.
+#    복사만 한다(/MIR·/PURGE 없음 — 그 폴더에 있던 것은 지우지 않음).
+$KitRoot = (Resolve-Path (Join-Path $ScriptDir "..")).Path
+if ($KitRoot.TrimEnd('\') -ne $KitHome.TrimEnd('\')) {
+    Head "설치 파일을 $KitHome 로 옮겨 이어 갑니다"
+    robocopy $KitRoot $KitHome /E /R:2 /W:2 /NFL /NDL /NJH /NJS /NP | Out-Null
+    if ($LASTEXITCODE -ge 8) {
+        Say "설치 파일을 $KitHome 로 옮기지 못했습니다(robocopy 종료코드 $LASTEXITCODE)."
+        Read-Host "`n창을 닫으려면 Enter"
+        exit 1
+    }
+    & powershell -NoProfile -ExecutionPolicy Bypass -File "$KitHome\windows\bootstrap.ps1" -Phase 1 -Distro $Distro -KitHome $KitHome
+    exit $LASTEXITCODE
+}
+
 Head "Tofukyung 강의용 — 설치 시작 (Phase 1)"
 
 # 1) WSL 설치 상태 점검 (기존 배포 견고 감지 — UTF-16 + 이름변형 대응)
