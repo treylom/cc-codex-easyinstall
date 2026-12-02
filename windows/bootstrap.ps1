@@ -17,6 +17,8 @@ param(
 try { chcp 65001 > $null; [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}
 
 $ErrorActionPreference = "Stop"
+# 오류로 멈추면 창이 바로 닫히지 않게 — 어디서 멈췄는지 화면에 남긴다
+trap { Write-Host ""; Write-Host "  [오류] $($_.Exception.Message)"; Read-Host "`n창을 닫으려면 Enter"; exit 1 }
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $TaskName  = "Tofukyung-Lecture-Install-Resume"
 
