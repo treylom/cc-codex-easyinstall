@@ -1,7 +1,8 @@
 @echo off
 cd /d "%~dp0"
 rem If an install is already running in another window, say so and stop here (no second admin prompt)
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0windows\precheck.ps1"
+rem Full path on purpose: if PATH has a powershell.cmd/.bat wrapper first, cmd would jump into it and never come back
+"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "%~dp0windows\precheck.ps1"
 if errorlevel 3 (pause & exit /b 0)
 echo ============================================
 echo   Tofukyung Lecture - Installer
