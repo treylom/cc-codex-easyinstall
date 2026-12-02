@@ -20,6 +20,8 @@ try { chcp 65001 > $null; [Console]::OutputEncoding = [System.Text.Encoding]::UT
 $ErrorActionPreference = "Stop"
 # 오류로 멈추면 창이 바로 닫히지 않게 — 어디서 멈췄는지 화면에 남긴다
 trap { Write-Host ""; Write-Host "  [오류] $($_.Exception.Message)"; Read-Host "`n창을 닫으려면 Enter"; exit 1 }
+# 설치가 끝난 뒤 «다음 할 일» 한 줄 — 끝 화면 셋 다 같은 문구
+$NextStep = "다음 할 일: 시작 메뉴에서 'Ubuntu' 를 열고  claude  입력 → Enter → 브라우저가 열리면 Claude 계정으로 로그인"
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $TaskName  = "Tofukyung-Lecture-Install-Resume"
 
@@ -58,6 +60,7 @@ function Run-WslSetup {
     # 우분투 준비될 때까지 대기 (사용자가 첫 실행에서 이름·비번 만들 시간)
     if (-not (Test-WslReady)) {
         Say "우분투 첫 실행 창에서 [사용자 이름]과 [비밀번호]를 설정해 주세요."
+        Say "(비밀번호는 칠 때 화면에 글자도 별표(*)도 안 나옵니다. 고장이 아니니 그대로 치고 Enter — 같은 것을 두 번)"
         Say "(설정이 끝나면 자동으로 이어집니다. 우분투 창이 안 보이면 시작메뉴에서 'Ubuntu' 실행)"
         try { Start-Process $Distro } catch {}
         $tries = 0
@@ -81,6 +84,7 @@ function Run-WslSetup {
     Say "WSL 셋업 스크립트: $wslScriptDir/setup-wsl-lecture.sh"
     Say ""
     Say ">> 설치 중 [sudo] 비밀번호를 물어보면, 방금 만든 '우분투 비밀번호'를 입력하세요. <<"
+    Say "   (이때도 화면에 아무것도 안 나옵니다. 그대로 치고 Enter)"
     Say ""
     # 이 콘솔 안에서 실행 → sudo 비밀번호 입력 프롬프트가 보입니다.
     # ⚠️ `| Out-Host` 필수: 없으면 설치 진행 글이 함수의 «반환값»으로 삼켜져 화면에 안 보이고,
@@ -103,7 +107,9 @@ function Show-SetupResult($ok, $after) {
 # ── Phase 2 (재부팅 후 자동) ────────────────────────────────
 if ($Phase -eq 2) {
     Head "Phase 2 — 재부팅 후 자동 이어서 설치"
-    Show-SetupResult (Invoke-WslSetupOk) "WSL(우분투) 터미널을 열고:  claude   → 브라우저 안내로 로그인하세요."
+    Say "이 창에서 나머지 도구(tmux·Claude Code·Node·Codex·강의 파일)를 설치합니다. 창을 닫지 말고 기다리세요."
+    Show-SetupResult (Invoke-WslSetupOk) $NextStep
+    Say "Enter 를 누르면 이 창이 닫힙니다."
     Read-Host "`n계속하려면 Enter를 누르세요"
     exit 0
 }
@@ -115,6 +121,7 @@ if ($Phase -eq 2) {
 $KitRoot = (Resolve-Path (Join-Path $ScriptDir "..")).Path
 if ($KitRoot.TrimEnd('\') -ne $KitHome.TrimEnd('\')) {
     Head "설치 파일을 $KitHome 로 옮겨 이어 갑니다"
+    Say "(받은 폴더는 그대로 둡니다. 이 창은 닫지 마세요)"
     robocopy $KitRoot $KitHome /E /R:2 /W:2 /NFL /NDL /NJH /NJS /NP | Out-Null
     if ($LASTEXITCODE -ge 8) {
         Say "설치 파일을 $KitHome 로 옮기지 못했습니다(robocopy 종료코드 $LASTEXITCODE)."
@@ -137,7 +144,8 @@ $hasDistro = ($distros -contains $Distro)
 
 if ($hasDistro -and (Test-WslReady)) {
     Say "WSL + $Distro 이미 준비됨 → 재부팅 없이 바로 셋업합니다."
-    Show-SetupResult (Invoke-WslSetupOk) "WSL 터미널에서:  claude"
+    Show-SetupResult (Invoke-WslSetupOk) $NextStep
+    Say "Enter 를 누르면 이 창이 닫힙니다."
     Read-Host "`n계속하려면 Enter"
     exit 0
 }
@@ -145,6 +153,7 @@ if ($hasDistro -and (Test-WslReady)) {
 # 2) Windows Terminal (선택, winget 있으면)
 if (Get-Command winget -ErrorAction SilentlyContinue) {
     Say "Windows Terminal 설치(있으면 건너뜀)..."
+    Say "(몇 분 걸릴 수 있습니다. 노란 글씨가 나와도 정상이니 기다리세요)"
     try { winget install --id Microsoft.WindowsTerminal -e --source winget --accept-package-agreements --accept-source-agreements 2>$null } catch {}
 }
 
@@ -152,6 +161,17 @@ if (Get-Command winget -ErrorAction SilentlyContinue) {
 Head "WSL2 + $Distro 설치"
 Say "이 단계는 윈도우 기능을 켜고 우분투를 받습니다. 끝나면 재부팅이 필요합니다."
 Register-Resume
+Say ""
+Say "WSL 과 우분투를 받는 데 몇 분 걸립니다(진행 막대가 나옵니다)."
+Say ""
+Say ">> PC에 따라 받은 뒤 우분투가 이 창 안에서 바로 시작됩니다. 그러면 이렇게 하세요: <<"
+Say "   1) 'Create a default Unix user account:' → 영어 소문자로 사용자 이름 → Enter"
+Say "   2) 'New password:' → 비밀번호 → Enter"
+Say "      ※ 비밀번호는 칠 때 화면에 글자도 별표(*)도 안 나옵니다. 고장이 아니니 그대로 치고 Enter."
+Say "   3) 'Retype new password:' → 같은 비밀번호 한 번 더 → Enter (이 비밀번호는 설치 중 sudo 때 또 씁니다 · 적어 두세요)"
+Say "   4) 'Help improve Ubuntu! ... [Y/n/e]' 질문이 나오면 Y 또는 n → Enter"
+Say "   5) '이름@PC이름:~$' 모양의 줄이 나오면 exit 치고 Enter → 이 창이 다음 단계로 넘어갑니다"
+Say ""
 wsl --install -d $Distro
 $installExit = $LASTEXITCODE
 if ($installExit -ne 0) {
@@ -159,13 +179,16 @@ if ($installExit -ne 0) {
     Say "wsl --install 종료코드 $installExit — 기존 배포 확인 후 진행을 시도합니다."
     if (((Get-WslDistros) -contains $Distro) -and (Test-WslReady)) {
         Say "기존 $Distro 사용 가능 → 재부팅 없이 바로 셋업합니다."
-        Show-SetupResult (Invoke-WslSetupOk) "WSL 터미널에서:  claude"
+        Show-SetupResult (Invoke-WslSetupOk) $NextStep
+        Say "Enter 를 누르면 이 창이 닫힙니다."
         Read-Host "`n계속하려면 Enter"
         exit 0
     }
 }
 Head "재부팅이 필요합니다"
 Say "재부팅하면 자동으로 이어서 설치합니다(우분투 이름·비번만 직접 설정)."
+Say "  Y = 지금 재부팅 → 다시 로그인하면 이 설치가 저절로 이어집니다."
+Say "  N = 나중에 직접 재부팅(재부팅 뒤 저절로 이어짐) · 안 이어지면 $KitHome 폴더의 설치.bat 를 다시 더블클릭"
 $ans = Read-Host "지금 재부팅할까요? (Y/N)"
 if ($ans -match '^[Yy]') { Restart-Computer -Force }
 else { Say "나중에 재부팅하세요. 재부팅 후 자동으로 이어집니다(또는 설치.bat 다시 실행)." }

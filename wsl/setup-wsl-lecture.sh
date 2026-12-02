@@ -50,6 +50,7 @@ echo ""
 
 # ── 1. 시스템 패키지 업데이트 ───────────────────────────────
 echo "[1/7] 시스템 패키지 업데이트..."
+echo "  ※ '[sudo] password for ...:' 가 나오면 우분투 비밀번호를 치고 Enter — 칠 때 화면에 아무것도 안 나오는 게 정상입니다."
 sudo apt update
 sudo apt upgrade -y
 
