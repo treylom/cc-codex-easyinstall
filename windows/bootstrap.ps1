@@ -1,4 +1,4 @@
-﻿# 패스트캠퍼스 강의 — 윈도우 종합 설치 부트스트랩
+﻿# Tofukyung 강의용 — 윈도우 종합 설치 부트스트랩
 # 설치.bat 가 관리자 권한으로 이 파일을 호출한다. 직접 실행도 가능:
 #   powershell -ExecutionPolicy Bypass -File bootstrap.ps1
 #
@@ -18,7 +18,7 @@ try { chcp 65001 > $null; [Console]::OutputEncoding = [System.Text.Encoding]::UT
 
 $ErrorActionPreference = "Stop"
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-$TaskName  = "FastCampus-Lecture-Install-Resume"
+$TaskName  = "Tofukyung-Lecture-Install-Resume"
 
 function Say($msg)  { Write-Host "  $msg" }
 function Head($msg) { Write-Host ""; Write-Host "=== $msg ===" }
@@ -106,7 +106,7 @@ if ($Phase -eq 2) {
 }
 
 # ── Phase 1 ─────────────────────────────────────────────────
-Head "패스트캠퍼스 강의 — 설치 시작 (Phase 1)"
+Head "Tofukyung 강의용 — 설치 시작 (Phase 1)"
 
 # 1) WSL 설치 상태 점검 (기존 배포 견고 감지 — UTF-16 + 이름변형 대응)
 $distros = Get-WslDistros

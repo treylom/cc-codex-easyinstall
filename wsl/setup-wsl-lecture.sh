@@ -1,5 +1,5 @@
 #!/bin/bash
-# 패스트캠퍼스 강의 — WSL(우분투) 자동 셋업 (수강생용)
+# Tofukyung 강의용 — WSL(우분투) 자동 셋업 (수강생용)
 # 윈도우 부트스트랩(bootstrap.ps1)이 재부팅 후 자동 호출한다. 직접 실행도 가능:
 #   bash setup-wsl-lecture.sh [번들경로]
 #
@@ -44,7 +44,7 @@ if [ -z "$BUNDLE_DIR" ]; then
 fi
 
 echo "========================================="
-echo " 패스트캠퍼스 강의 — WSL 자동 셋업"
+echo " Tofukyung 강의용 — WSL 자동 셋업"
 echo "========================================="
 echo ""
 

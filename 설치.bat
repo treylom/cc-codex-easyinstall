@@ -1,7 +1,7 @@
 @echo off
 cd /d "%~dp0"
 echo ============================================
-echo   FastCampus Lecture - Installer
+echo   Tofukyung Lecture - Installer
 echo ============================================
 echo.
 echo  A Windows "User Account Control" window will
