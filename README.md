@@ -24,7 +24,7 @@ WSL(윈도우 속 리눅스) + Claude Code + Codex + tmux + 강의 도구.
 |---|---|
 | WSL2 + 우분투 | 윈도우 안에서 리눅스 환경 (강의 기준 환경) |
 | Claude Code | 이 강의의 메인 AI 코딩 도구 |
-| Codex | 형제 도구 (1.2.4 / 1.2.5에서 사용) |
+| Codex | 형제 도구 (강의에서 함께 사용) |
 | tmux + Oh My Tmux | 터미널 분할 (봇·세션 여러 개 다루기) |
 | lesson-cc-codex 스킬 | 강의 실습 스킬 (`~/.claude/skills`, 설치 시 최신본 자동 받음) |
 | 샘플 vault | 실습용 샘플 노트 모음 (`~/lecture-sample-vault`) |
